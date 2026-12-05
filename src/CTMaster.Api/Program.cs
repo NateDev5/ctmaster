@@ -1,0 +1,58 @@
+using CTMaster.Api.Data;
+using CTMaster.Api.Models;
+using CTMaster.Api.Services;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// ---- Data layer (EF Core Code First, SQL Server) ----
+// Locally the LocalDB string from appsettings.json is used. Docker / Azure override
+// ConnectionStrings__DefaultConnection with an environment variable or Key Vault.
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' was not found.");
+
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+    options.UseSqlServer(connectionString));
+
+// ---- Identity (users + Member/Admin roles), stored in the same database ----
+// AddIdentityCore registers UserManager/RoleManager without cookie auth,
+// which is what an API that issues JWTs needs.
+builder.Services
+    .AddIdentityCore<ApplicationUser>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+        options.Password.RequiredLength = 8;
+    })
+    .AddRoles<IdentityRole>()
+    .AddEntityFrameworkStores<ApplicationDbContext>();
+
+// The clock is injected so time-based rules (48 h cancellation) can be unit tested.
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<DbSeeder>();
+
+// Business rules: controllers inject IBookingService, not the DbContext.
+builder.Services.AddScoped<IBookingService, BookingService>();
+
+builder.Services.AddControllers();
+// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+builder.Services.AddOpenApi();
+
+var app = builder.Build();
+
+// Apply migrations and seed demo data (repeatable: safe on every start-up).
+await app.Services.InitializeDatabaseAsync();
+
+// Configure the HTTP request pipeline.
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+
+app.UseHttpsRedirection();
+
+app.UseAuthorization();
+
+app.MapControllers();
+
+app.Run();
