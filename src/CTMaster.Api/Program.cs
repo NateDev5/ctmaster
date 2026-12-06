@@ -1,8 +1,12 @@
+using CTMaster.Api.Auth;
 using CTMaster.Api.Data;
 using CTMaster.Api.Models;
 using CTMaster.Api.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,6 +31,32 @@ builder.Services
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<ApplicationDbContext>();
 
+// ---- JWT bearer authentication ----
+// Every request must carry "Authorization: Bearer <token>" issued by /api/auth/token.
+// A missing or invalid token gives 401, a valid token with the wrong role gives 403.
+builder.Services
+    .AddOptions<JwtOptions>()
+    .Bind(builder.Configuration.GetSection(JwtOptions.SectionName))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer();
+
+// Configured from JwtOptions so the key is read (and validated) from the bound options.
+builder.Services
+    .AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<IOptions<JwtOptions>>((bearer, jwt) =>
+    {
+        bearer.MapInboundClaims = false;
+        bearer.TokenValidationParameters = jwt.Value.CreateValidationParameters();
+    });
+
+// Secure by default: every endpoint needs a logged-in user unless it says [AllowAnonymous].
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
 // The clock is injected so time-based rules (48 h cancellation) can be unit tested.
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<DbSeeder>();
@@ -46,11 +76,12 @@ await app.Services.InitializeDatabaseAsync();
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
 
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
