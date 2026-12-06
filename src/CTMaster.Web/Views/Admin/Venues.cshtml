@@ -1,0 +1,2 @@
+@model List<Venue>
+<h1>Manage venues</h1><a class="button" asp-action="Edit">Add venue</a><div class="tablewrap"><table><thead><tr><th>Name</th><th>Location</th><th>Capacity</th><th>Status</th><th>Action</th></tr></thead><tbody>@foreach(var v in Model){<tr><td>@v.Name</td><td>@v.Location</td><td>@v.Capacity</td><td>@(v.IsActive?"Active":"Inactive")</td><td><a asp-action="Edit" asp-route-id="@v.Id">Edit</a></td></tr>}</tbody></table></div>
