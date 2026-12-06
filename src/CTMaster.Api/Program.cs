@@ -1,6 +1,7 @@
 using CTMaster.Api.Auth;
 using CTMaster.Api.Data;
 using CTMaster.Api.Models;
+using System.Text.Json.Serialization;
 using CTMaster.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -65,8 +66,11 @@ builder.Services.AddScoped<DbSeeder>();
 
 // Business rules: controllers inject IBookingService, not the DbContext.
 builder.Services.AddScoped<IBookingService, BookingService>();
+builder.Services.AddScoped<IVenueService, VenueService>();
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    // Enums such as ReservationStatus travel as text ("Approved"), not numbers.
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
