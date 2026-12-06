@@ -82,5 +82,58 @@ public class VenuesController : ControllerBase
         return Ok(slots);
     }
 
+    // ------------------------------------------------------------ admin (FR-7)
+
+    [HttpPost]
+    [Authorize(Roles = Roles.Admin)]
+    [ProducesResponseType<VenueDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Create(VenueRequest request, CancellationToken cancellationToken)
+    {
+        var result = await _venues.CreateAsync(request, cancellationToken);
+        return ToActionResult(result, venue => CreatedAtAction(nameof(Get), new { id = venue.Id }, venue));
+    }
+
+    [HttpPut("{id:int}")]
+    [Authorize(Roles = Roles.Admin)]
+    [ProducesResponseType<VenueDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Update(int id, VenueRequest request, CancellationToken cancellationToken)
+    {
+        var result = await _venues.UpdateAsync(id, request, cancellationToken);
+        return ToActionResult(result, Ok);
+    }
+
+    /// <summary>Deactivates the venue (it is kept for reservation history).</summary>
+    [HttpDelete("{id:int}")]
+    [Authorize(Roles = Roles.Admin)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Deactivate(int id, CancellationToken cancellationToken)
+    {
+        var result = await _venues.DeactivateAsync(id, cancellationToken);
+        return ToActionResult(result, _ => NoContent());
+    }
+
+    private IActionResult ToActionResult(VenueResult result, Func<VenueDto, IActionResult> onSuccess)
+    {
+        if (result.Succeeded)
+        {
+            return onSuccess(result.Venue!);
+        }
+
+        var status = result.Error switch
+        {
+            VenueError.NotFound => StatusCodes.Status404NotFound,
+            VenueError.DuplicateName => StatusCodes.Status409Conflict,
+            VenueError.UnknownCategory => StatusCodes.Status400BadRequest,
+            _ => StatusCodes.Status500InternalServerError
+        };
+        return Problem(result.Message, statusCode: status);
+    }
+
     private static DateTime AsUtc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
 }
