@@ -1,0 +1,2 @@
+@model LoginForm
+<section class="panel narrow"><p class="eyebrow">Campus event spaces</p><h1>Welcome back.</h1><p>Sign in to find the perfect space for your next event.</p><form method="post" asp-action="Login"><div asp-validation-summary="All" class="error"></div><label asp-for="Email"></label><input asp-for="Email" autocomplete="username"/><label asp-for="Password"></label><input asp-for="Password" autocomplete="current-password"/><button>Sign in</button></form></section>
