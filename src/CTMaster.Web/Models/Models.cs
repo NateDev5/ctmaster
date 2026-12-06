@@ -1,0 +1,11 @@
+using System.ComponentModel.DataAnnotations;
+namespace CTMaster.Web.Models;
+public class LoginForm { [Required, EmailAddress] public string Email {get;set;} = ""; [Required, DataType(DataType.Password)] public string Password {get;set;} = ""; }
+public class TokenReply { public string? AccessToken {get;set;} public DateTimeOffset ExpiresAt {get;set;} public string FullName {get;set;} = ""; public string UserId {get;set;} = ""; public List<string> Roles {get;set;} = new(); }
+public class Category { public int Id {get;set;} public string Name {get;set;} = ""; }
+public class Venue { public int Id {get;set;} [Required,StringLength(100)] public string Name {get;set;} = ""; [StringLength(1000)] public string? Description {get;set;} [Required,StringLength(100)] public string Location {get;set;} = ""; [Range(1,5000)] public int Capacity {get;set;} [Range(1,int.MaxValue)] public int CategoryId {get;set;} public Category? Category {get;set;} public string? CategoryName {get;set;} public bool IsActive {get;set;} = true; }
+public enum ReservationStatus { Pending, Approved, Rejected, Cancelled }
+public class Reservation { public int Id {get;set;} public int VenueId {get;set;} public Venue? Venue {get;set;} public string? VenueName {get;set;} public string Title {get;set;} = ""; public string? Notes {get;set;} public DateTime StartTime {get;set;} public DateTime EndTime {get;set;} public ReservationStatus Status {get;set;} public string? UserId {get;set;} public string? UserFullName {get;set;} public bool CanCancel {get;set;} }
+public class BookingForm : IValidatableObject { [Range(1,int.MaxValue)] public int VenueId {get;set;} [Required,StringLength(100,MinimumLength=3)] public string Title {get;set;} = ""; [StringLength(500)] public string? Notes {get;set;} [Required] public DateTime? StartTime {get;set;} [Required] public DateTime? EndTime {get;set;} public IEnumerable<ValidationResult> Validate(ValidationContext c) { if (EndTime <= StartTime) yield return new ValidationResult("End must follow start.", new[]{nameof(EndTime)}); } }
+public class BusySlot { public DateTime StartTime {get;set;} public DateTime EndTime {get;set;} public ReservationStatus Status {get;set;} }
+public class CalendarModel { public DateTime Month {get;set;} public List<Reservation> Reservations {get;set;} = new(); }
