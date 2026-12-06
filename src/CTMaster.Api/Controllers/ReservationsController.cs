@@ -72,7 +72,8 @@ public class ReservationsController : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Create(ReservationRequest request, CancellationToken cancellationToken)
     {
-        var result = await _bookings.CreateAsync(User.GetUserId(), request, cancellationToken);
+        var result = await _bookings.ReloadOnSuccessAsync(
+            await _bookings.CreateAsync(User.GetUserId(), request, cancellationToken), cancellationToken);
         return this.ToActionResult(result, reservation =>
             CreatedAtAction(nameof(Get), new { id = reservation.Id }, ToDto(reservation)));
     }
@@ -86,7 +87,8 @@ public class ReservationsController : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Cancel(int id, CancellationToken cancellationToken)
     {
-        var result = await _bookings.CancelAsync(id, User.GetUserId(), cancellationToken);
+        var result = await _bookings.ReloadOnSuccessAsync(
+            await _bookings.CancelAsync(id, User.GetUserId(), cancellationToken), cancellationToken);
         return this.ToActionResult(result, reservation => Ok(ToDto(reservation)));
     }
 }

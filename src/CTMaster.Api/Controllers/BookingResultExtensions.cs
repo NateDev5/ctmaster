@@ -30,4 +30,22 @@ public static class BookingResultExtensions
 
         return controller.Problem(detail: result.Message, statusCode: status, title: title);
     }
+
+    /// <summary>
+    /// BookingService returns the changed reservation without its venue and user
+    /// loaded. On success, read it again so the response has the venue and user names.
+    /// </summary>
+    public static async Task<BookingResult> ReloadOnSuccessAsync(
+        this IBookingService bookings,
+        BookingResult result,
+        CancellationToken cancellationToken)
+    {
+        if (!result.Succeeded)
+        {
+            return result;
+        }
+
+        var reloaded = await bookings.GetByIdAsync(result.Reservation!.Id, cancellationToken);
+        return reloaded is null ? result : BookingResult.Success(reloaded);
+    }
 }

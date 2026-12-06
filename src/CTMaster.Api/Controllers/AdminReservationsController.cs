@@ -86,7 +86,8 @@ public class AdminReservationsController : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Approve(int id, CancellationToken cancellationToken)
     {
-        var result = await _bookings.ApproveAsync(id, cancellationToken);
+        var result = await _bookings.ReloadOnSuccessAsync(
+            await _bookings.ApproveAsync(id, cancellationToken), cancellationToken);
         return this.ToActionResult(result, r => Ok(ReservationDto.From(r, UtcNow)));
     }
 
@@ -97,7 +98,8 @@ public class AdminReservationsController : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Reject(int id, CancellationToken cancellationToken)
     {
-        var result = await _bookings.RejectAsync(id, cancellationToken);
+        var result = await _bookings.ReloadOnSuccessAsync(
+            await _bookings.RejectAsync(id, cancellationToken), cancellationToken);
         return this.ToActionResult(result, r => Ok(ReservationDto.From(r, UtcNow)));
     }
 }
