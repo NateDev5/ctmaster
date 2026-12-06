@@ -53,6 +53,8 @@ builder.Services
         bearer.TokenValidationParameters = jwt.Value.CreateValidationParameters();
     });
 
+builder.Services.AddScoped<ITokenService, TokenService>();
+
 // Secure by default: every endpoint needs a logged-in user unless it says [AllowAnonymous].
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
