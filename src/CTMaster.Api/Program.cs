@@ -3,6 +3,8 @@ using CTMaster.Api.Data;
 using CTMaster.Api.Models;
 using System.Text.Json.Serialization;
 using CTMaster.Api.Services;
+using Azure.Monitor.OpenTelemetry.AspNetCore;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -11,6 +13,19 @@ using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    // App Service's front end IPs are not fixed; the container port is not publicly reachable.
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
+if (!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
+{
+    builder.Services.AddOpenTelemetry().UseAzureMonitor();
+}
+
 // ---- Data layer (EF Core Code First, SQL Server) ----
 // Locally the LocalDB string from appsettings.json is used. Docker / Azure override
 // ConnectionStrings__DefaultConnection with an environment variable or Key Vault.
@@ -18,7 +33,7 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' was not found.");
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(connectionString));
+    options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure()));
 
 // ---- Identity (users + Member/Admin roles), stored in the same database ----
 // AddIdentityCore registers UserManager/RoleManager without cookie auth,
@@ -75,6 +90,8 @@ builder.Services.AddControllers()
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+app.UseForwardedHeaders();
 
 // Apply migrations and seed demo data (repeatable: safe on every start-up).
 await app.Services.InitializeDatabaseAsync();
