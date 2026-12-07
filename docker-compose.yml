@@ -42,6 +42,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       Api__BaseUrl: http://api:8080/
+      DataProtection__KeysPath: /home/app/.aspnet/DataProtection-Keys
     ports:
       - "5160:8080"
     volumes:
