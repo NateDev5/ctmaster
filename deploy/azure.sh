@@ -6,7 +6,7 @@
 # Every name below is globally unique on Azure; override with env vars if one is taken.
 set -euo pipefail
 
-LOCATION="${LOCATION:-canadacentral}"
+LOCATION="${LOCATION:-francecentral}"
 RG="${RG:-ctmaster-rg}"
 ACR="${ACR:-ctmasteracr}"
 SQL_SERVER="${SQL_SERVER:-ctmaster-sql}"
@@ -97,7 +97,7 @@ setup() {
   done
 
   log "Resource group $RG ($LOCATION)"
-  az group create -n "$RG" -l "$LOCATION" --only-show-errors -o none
+  exists az group show -n "$RG" || az group create -n "$RG" -l "$LOCATION" --only-show-errors -o none
 
   log "Key Vault $KV"
   exists az keyvault show -n "$KV" -g "$RG" ||
