@@ -6,7 +6,7 @@
 # Every name below is globally unique on Azure; override with env vars if one is taken.
 set -euo pipefail
 
-LOCATION="${LOCATION:-francecentral}"
+LOCATION="${LOCATION:-swedencentral}"
 RG="${RG:-ctmaster-rg}"
 ACR="${ACR:-ctmasteracr}"
 SQL_SERVER="${SQL_SERVER:-ctmaster-sql}"
@@ -167,7 +167,7 @@ setup() {
         --assign-identity '[system]' --role AcrPull --scope "$acr_id" \
         --acr-use-identity --acr-identity '[system]' --https-only true --only-show-errors -o none
     grant "$(az webapp identity show -g "$RG" -n "$app" --query principalId -o tsv)" "Key Vault Secrets User" "$kv_id"
-    az webapp config set -g "$RG" -n "$app" --always-on true --ftps-state Disabled --only-show-errors -o none
+    az webapp config set -g "$RG" -n "$app" --always-on "$([[ $PLAN_SKU == F1 ]] && echo false || echo true)" --ftps-state Disabled --only-show-errors -o none
   done
 
   local api_host
