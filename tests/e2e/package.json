@@ -1,0 +1,12 @@
+{
+  "name": "ctmaster-e2e",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "test:live": "MVC_URL=https://ctmaster-mvc.azurewebsites.net API_URL=https://ctmaster-api.azurewebsites.net playwright test --grep @readonly",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}

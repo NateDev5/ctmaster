@@ -25,6 +25,7 @@ There is no sign-up page: accounts are created by the seeder (see [Seeded accoun
 | `src/CTMaster.Api` | Web API: controllers, `BookingService` (booking rules), EF Core `ApplicationDbContext`, migrations, seeder, JWT auth |
 | `src/CTMaster.Web` | MVC frontend: controllers, Razor views, `ApiClient` + `BearerHandler`. No database access |
 | `tests/CTMaster.Tests` | xUnit tests for tokens, login, reservations and booking rules |
+| `tests/e2e` | Playwright browser tests of the whole app (MVC + API + database) |
 | `deploy/azure.sh` | Creates and updates the whole Azure deployment |
 | `docker-compose.yml`, `src/*/Dockerfile` | Local full stack in containers |
 | `docs/` | Proposal, architecture, deployment and design decisions |
@@ -69,6 +70,26 @@ The suite has 31 tests: 29 run anywhere using SQLite. The 2 tests in `BookingCon
 ```bash
 CTMASTER_TEST_SQLSERVER="Server=localhost,1433;User Id=sa;Password=<SA_PASSWORD>;TrustServerCertificate=True" dotnet test
 ```
+
+### Option D: end-to-end browser tests
+
+62 Playwright tests drive a real browser through the app: login and access control, venue search and filters, booking rules (overlaps, 48-hour cancellation, validation), admin venue management, approvals, the calendar, and security checks (anti-forgery, tokens, cookie flags, HTML escaping). Each test creates its own venue, so the suite can be run again and again. Needs Node.js and the Compose stack running (Option B):
+
+```bash
+cd tests/e2e
+npm install
+npx playwright install chromium
+npx playwright test            # all 62 tests against http://localhost:5160
+npx playwright show-report     # HTML report, with traces for any failure
+```
+
+The password comes from `SEED_DEFAULT_PASSWORD` in `.env`. The tests tagged `@readonly` (30 of them) create no data, so they are safe to run against the live site:
+
+```bash
+SEED_DEFAULT_PASSWORD='<demo password>' npm run test:live
+```
+
+Don't run the full suite against Azure: it adds test venues and reservations to the demo database.
 
 ## Seeded accounts
 

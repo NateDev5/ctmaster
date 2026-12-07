@@ -47,7 +47,7 @@ The MVC project has no `DbContext` and no connection string. All business rules,
 | Each call | `BearerHandler` attaches the token | `ApiClient.cs` |
 | Expiry | API returns 401 → MVC signs the user out and redirects to the login page. 403 → "Access denied" page | `BaseController.Failure` |
 
-Every API endpoint needs a valid token unless marked `[AllowAnonymous]` (only the login endpoint, and the OpenAPI document in Development). This is set with a fallback authorization policy in `Program.cs`.
+Every API endpoint needs a valid token unless marked `[AllowAnonymous]` (only the login endpoint, and in Development the OpenAPI document at `/openapi/v1.json` and Swagger UI at `/swagger`). This is set with a fallback authorization policy in `Program.cs`.
 
 ## API endpoints
 
