@@ -40,7 +40,7 @@ exists() { "$@" --only-show-errors >/dev/null 2>&1; }
 
 grant() {
   local principal=$1 role=$2 scope=$3 type=${4:-ServicePrincipal}
-  if [[ -z "$(az role assignment list --assignee "$principal" --role "$role" --scope "$scope" --query '[0].id' -o tsv)" ]]; then
+  if [[ -z "$(az role assignment list --assignee "$principal" --role "$role" --scope "$scope" --query '[0].id' -o tsv 2>/dev/null)" ]]; then
     retry az role assignment create --assignee-object-id "$principal" --assignee-principal-type "$type" \
       --role "$role" --scope "$scope" --only-show-errors -o none
   fi
@@ -57,22 +57,24 @@ kv_ref() { echo "@Microsoft.KeyVault(VaultName=$KV;SecretName=$1)"; }
 
 push_images() {
   log "Building and pushing images :$TAG"
-  az acr login -n "$ACR" --only-show-errors
+  retry az acr login -n "$ACR" --only-show-errors
   local app
   for app in api web; do
     local project=CTMaster.Api
     [[ $app == web ]] && project=CTMaster.Web
-    docker buildx build --platform linux/amd64 -f "$REPO_ROOT/src/$project/Dockerfile" \
-      -t "$ACR.azurecr.io/ctmaster-$app:$TAG" -t "$ACR.azurecr.io/ctmaster-$app:latest" --push "$REPO_ROOT"
+    docker buildx build --platform linux/amd64 --provenance=false -f "$REPO_ROOT/src/$project/Dockerfile" \
+      -t "$ACR.azurecr.io/ctmaster-$app:$TAG" --push "$REPO_ROOT"
   done
+}
+
+set_image() {
+  retry az webapp config set -g "$RG" -n "$1" --linux-fx-version "DOCKER|$ACR.azurecr.io/$2:$TAG" --only-show-errors -o none
 }
 
 point_apps_at_tag() {
   log "Rolling out :$TAG"
-  az webapp config container set -g "$RG" -n "$API_APP" --container-image-name "$ACR.azurecr.io/ctmaster-api:$TAG" \
-    --container-registry-url "https://$ACR.azurecr.io" --only-show-errors -o none
-  az webapp config container set -g "$RG" -n "$WEB_APP" --container-image-name "$ACR.azurecr.io/ctmaster-web:$TAG" \
-    --container-registry-url "https://$ACR.azurecr.io" --only-show-errors -o none
+  set_image "$API_APP" ctmaster-api
+  set_image "$WEB_APP" ctmaster-web
 }
 
 print_urls() {
@@ -161,12 +163,17 @@ setup() {
     image=ctmaster-api
     [[ $app == "$WEB_APP" ]] && image=ctmaster-web
     log "Web app $app"
+    # Created from a public placeholder image: the app needs its identity and AcrPull before it can pull from the registry.
+    # az webapp create can fail on its own follow-up read even though the app was created.
     exists az webapp show -g "$RG" -n "$app" ||
-      az webapp create -g "$RG" -p "$PLAN" -n "$app" \
-        --container-image-name "$ACR.azurecr.io/$image:$TAG" --container-registry-url "https://$ACR.azurecr.io" \
-        --assign-identity '[system]' --role AcrPull --scope "$acr_id" \
-        --acr-use-identity --acr-identity '[system]' --https-only true --only-show-errors -o none
-    grant "$(retry az webapp identity show -g "$RG" -n "$app" --query principalId -o tsv)" "Key Vault Secrets User" "$kv_id"
+      az webapp create -g "$RG" -p "$PLAN" -n "$app" --container-image-name mcr.microsoft.com/dotnet/samples:aspnetapp \
+        --https-only true --only-show-errors -o none || retry exists az webapp show -g "$RG" -n "$app"
+    local principal
+    principal=$(retry az webapp identity assign -g "$RG" -n "$app" --query principalId -o tsv --only-show-errors)
+    grant "$principal" AcrPull "$acr_id"
+    grant "$principal" "Key Vault Secrets User" "$kv_id"
+    retry az webapp config set -g "$RG" -n "$app" --generic-configurations '{"acrUseManagedIdentityCreds": true}' --only-show-errors -o none
+    set_image "$app" "$image"
     az webapp config set -g "$RG" -n "$app" --always-on "$([[ $PLAN_SKU == F1 ]] && echo false || echo true)" --ftps-state Disabled --only-show-errors -o none
   done
 
