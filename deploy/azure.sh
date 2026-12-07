@@ -30,7 +30,7 @@ retry() {
   local n
   for n in 1 2 3 4 5 6 7 8 9 10; do
     "$@" && return 0
-    echo "   retry $n/10 in 15s (waiting for role assignment to propagate)..."
+    echo "   retry $n/10 in 15s (waiting for role assignment to propagate)..." >&2
     sleep 15
   done
   return 1
@@ -106,13 +106,14 @@ setup() {
   kv_id=$(az keyvault show -n "$KV" -g "$RG" --query id -o tsv)
   me=$(az ad signed-in-user show --query id -o tsv)
   grant "$me" "Key Vault Secrets Officer" "$kv_id" User
+  retry exists az keyvault secret list --vault-name "$KV"
 
   # Generated once and kept in the vault, so re-running setup never drifts from the SQL server's password.
   set_secret_if_missing sql-admin-password "Ct1!$(openssl rand -hex 16)"
   set_secret_if_missing Jwt--Key "$(openssl rand -base64 48)"
   set_secret_if_missing Seed--DefaultPassword "$SEED_DEFAULT_PASSWORD"
   local sql_password
-  sql_password=$(az keyvault secret show --vault-name "$KV" -n sql-admin-password --query value -o tsv)
+  sql_password=$(retry az keyvault secret show --vault-name "$KV" -n sql-admin-password --query value -o tsv)
 
   log "Azure SQL $SQL_SERVER/$SQL_DB ($SQL_SKU)"
   exists az sql server show -n "$SQL_SERVER" -g "$RG" ||
