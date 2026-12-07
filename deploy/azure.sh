@@ -30,7 +30,7 @@ retry() {
   local n
   for n in 1 2 3 4 5 6 7 8 9 10; do
     "$@" && return 0
-    echo "   retry $n/10 in 15s (waiting for role assignment to propagate)..." >&2
+    echo "   retry $n/10 in 15s (waiting for Azure to catch up)..." >&2
     sleep 15
   done
   return 1
@@ -41,7 +41,7 @@ exists() { "$@" --only-show-errors >/dev/null 2>&1; }
 grant() {
   local principal=$1 role=$2 scope=$3 type=${4:-ServicePrincipal}
   if [[ -z "$(az role assignment list --assignee "$principal" --role "$role" --scope "$scope" --query '[0].id' -o tsv)" ]]; then
-    az role assignment create --assignee-object-id "$principal" --assignee-principal-type "$type" \
+    retry az role assignment create --assignee-object-id "$principal" --assignee-principal-type "$type" \
       --role "$role" --scope "$scope" --only-show-errors -o none
   fi
 }
@@ -103,7 +103,7 @@ setup() {
   exists az keyvault show -n "$KV" -g "$RG" ||
     az keyvault create -n "$KV" -g "$RG" -l "$LOCATION" --enable-rbac-authorization true --only-show-errors -o none
   local kv_id me
-  kv_id=$(az keyvault show -n "$KV" -g "$RG" --query id -o tsv)
+  kv_id=$(retry az keyvault show -n "$KV" -g "$RG" --query id -o tsv)
   me=$(az ad signed-in-user show --query id -o tsv)
   grant "$me" "Key Vault Secrets Officer" "$kv_id" User
   retry exists az keyvault secret list --vault-name "$KV"
@@ -143,13 +143,13 @@ setup() {
     az monitor app-insights component create -g "$RG" -a "$APPI" -l "$LOCATION" --workspace "$LOGS" \
       --application-type web --only-show-errors -o none
   local appi_cs
-  appi_cs=$(az monitor app-insights component show -g "$RG" -a "$APPI" --query connectionString -o tsv)
+  appi_cs=$(retry az monitor app-insights component show -g "$RG" -a "$APPI" --query connectionString -o tsv)
 
   log "Container registry $ACR"
   exists az acr show -n "$ACR" -g "$RG" ||
     az acr create -n "$ACR" -g "$RG" -l "$LOCATION" --sku Basic --only-show-errors -o none
   local acr_id
-  acr_id=$(az acr show -n "$ACR" -g "$RG" --query id -o tsv)
+  acr_id=$(retry az acr show -n "$ACR" -g "$RG" --query id -o tsv)
   push_images
 
   log "App Service plan $PLAN ($PLAN_SKU, Linux)"
@@ -166,12 +166,12 @@ setup() {
         --container-image-name "$ACR.azurecr.io/$image:$TAG" --container-registry-url "https://$ACR.azurecr.io" \
         --assign-identity '[system]' --role AcrPull --scope "$acr_id" \
         --acr-use-identity --acr-identity '[system]' --https-only true --only-show-errors -o none
-    grant "$(az webapp identity show -g "$RG" -n "$app" --query principalId -o tsv)" "Key Vault Secrets User" "$kv_id"
+    grant "$(retry az webapp identity show -g "$RG" -n "$app" --query principalId -o tsv)" "Key Vault Secrets User" "$kv_id"
     az webapp config set -g "$RG" -n "$app" --always-on "$([[ $PLAN_SKU == F1 ]] && echo false || echo true)" --ftps-state Disabled --only-show-errors -o none
   done
 
   local api_host
-  api_host=$(az webapp show -g "$RG" -n "$API_APP" --query defaultHostName -o tsv)
+  api_host=$(retry az webapp show -g "$RG" -n "$API_APP" --query defaultHostName -o tsv)
 
   log "App settings"
   az webapp config appsettings set -g "$RG" -n "$API_APP" --only-show-errors -o none --settings \
