@@ -126,7 +126,7 @@ setup() {
       --start-ip-address 0.0.0.0 --end-ip-address 0.0.0.0 --only-show-errors -o none
   if ! exists az sql db show -g "$RG" -s "$SQL_SERVER" -n "$SQL_DB"; then
     if [[ $SQL_SKU == free ]]; then
-      # Free offer (one per subscription): pauses after 1 h idle, and pauses for the month if the free vCore budget runs out.
+      # Free offer: pauses after 1 h idle, and pauses for the month if the free vCore budget runs out.
       az sql db create -g "$RG" -s "$SQL_SERVER" -n "$SQL_DB" -e GeneralPurpose -f Gen5 -c 1 --compute-model Serverless \
         --use-free-limit --free-limit-exhaustion-behavior AutoPause --backup-storage-redundancy Local --only-show-errors -o none
     else
@@ -171,7 +171,7 @@ setup() {
     local principal
     principal=$(retry az webapp identity assign -g "$RG" -n "$app" --query principalId -o tsv --only-show-errors)
     grant "$principal" AcrPull "$acr_id"
-    grant "$principal" "Key Vault Secrets User" "$kv_id"
+    [[ $app == "$API_APP" ]] && grant "$principal" "Key Vault Secrets User" "$kv_id"
     retry az webapp config set -g "$RG" -n "$app" --generic-configurations '{"acrUseManagedIdentityCreds": true}' --only-show-errors -o none
     set_image "$app" "$image"
     az webapp config set -g "$RG" -n "$app" --always-on "$([[ $PLAN_SKU == F1 ]] && echo false || echo true)" --ftps-state Disabled --only-show-errors -o none

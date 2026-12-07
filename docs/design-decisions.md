@@ -161,7 +161,7 @@ The retry messages go to **stderr**. Some retried commands are captured into var
 **Fix.** The steps are separated so each can be retried and re-run on its own:
 1. Create the app from a public placeholder image (`mcr.microsoft.com/dotnet/samples:aspnetapp`), which needs no registry access. If the CLI fails on its follow-up read, wait until the app is visible.
 2. `az webapp identity assign`, which is safe to repeat.
-3. Grant `AcrPull` on the registry and `Key Vault Secrets User` on the vault.
+3. Grant `AcrPull` on the registry, and `Key Vault Secrets User` on the vault to the API only (least privilege: the MVC app has no secrets).
 4. Turn on `acrUseManagedIdentityCreds`.
 5. Set the image directly with `--linux-fx-version "DOCKER|ctmasteracr.azurecr.io/<image>:<tag>"`, so there's exactly one place the full name is written.
 

@@ -119,7 +119,7 @@ Each web app has a system-assigned managed identity. No registry or vault passwo
 | Identity | Role | On | Why |
 |---|---|---|---|
 | `ctmaster-api`, `ctmaster-mvc` | AcrPull | `ctmasteracr` | Pull images (`acrUseManagedIdentityCreds = true`) |
-| `ctmaster-api`, `ctmaster-mvc` | Key Vault Secrets User | `ctmaster-kv` | Resolve Key Vault references |
+| `ctmaster-api` only | Key Vault Secrets User | `ctmaster-kv` | Resolve Key Vault references (the MVC app has no secrets, so it gets no vault access) |
 | You (the person running the script) | Key Vault Secrets Officer | `ctmaster-kv` | Write the secrets during setup |
 
 ### Secrets
